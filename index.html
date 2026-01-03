@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bird's Eye View</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -406,6 +407,23 @@
             opacity: 0.7;
         }
 
+        .loading {
+            text-align: center;
+            color: #00ccff;
+            padding: 20px;
+            font-size: 1.2rem;
+        }
+
+        .error-message {
+            background: rgba(255, 0, 0, 0.1);
+            border: 2px solid #ff4444;
+            color: #ff4444;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
         canvas {
             width: 100% !important;
             height: 100% !important;
@@ -638,7 +656,9 @@
     <div class="container">
         <h1>Bird's Eye View</h1>
         
-        <div class="selection-panel">
+        <div id="loading" class="loading">Loading data from Google Sheets...</div>
+        
+        <div class="selection-panel" id="selectionPanel" style="display: none;">
             <div class="player-selectors" id="playerSelectors">
                 <!-- Player selectors will be generated here -->
             </div>
@@ -678,24 +698,10 @@
     </div>
 
     <script>
-        const playersData = {
-            "Gabbie": { Strength: 13, Agility: 14, Constitution: 12, Charisma: 16, Manipulation: 0, Appearance: 0, Intelligence: 0, Wisdom: 0, Wits: 11, Luck: 7, Prowess: 0, Protection: 0, Willpower: 4, Special: 0 },
-            "Devlin": { Strength: 8, Agility: 8, Constitution: 8, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 5, Wisdom: 4, Wits: 33, Luck: 0, Prowess: 0, Protection: 0, Willpower: 3, Special: 0 },
-            "Q (Statm)": { Strength: 60, Agility: 10, Constitution: 49, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 1, Wisdom: 0, Wits: 29, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 0 },
-            "Crim Moon": { Strength: 79.2, Agility: 54, Constitution: 80.4, Charisma: 10.8, Manipulation: 13.2, Appearance: 12, Intelligence: 12, Wisdom: 8.4, Wits: 32.4, Luck: 8.4, Prowess: 8.4, Protection: 8.4, Willpower: 12, Special: 8.4 },
-            "Orm": { Strength: 8, Agility: 7, Constitution: 8, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 0.2, Wisdom: 0, Wits: 11, Luck: 0, Prowess: 0, Protection: 0, Willpower: 1, Special: 0 },
-            "Esem": { Strength: 12, Agility: 13, Constitution: 24, Charisma: 1, Manipulation: 1, Appearance: 0, Intelligence: 0, Wisdom: 0, Wits: 11, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 5 },
-            "Zam": { Strength: 8, Agility: 14, Constitution: 9, Charisma: 5, Manipulation: 0, Appearance: 3, Intelligence: 2, Wisdom: 0, Wits: 8, Luck: 3, Prowess: 0, Protection: 0, Willpower: 0, Special: 0 },
-            "GN": { Strength: 27, Agility: 25, Constitution: 27, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 0, Wisdom: 0, Wits: 25, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 0 },
-            "Lea": { Strength: 51, Agility: 8, Constitution: 12, Charisma: 0, Manipulation: 0, Appearance: 2, Intelligence: 0, Wisdom: 2.6, Wits: 11, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 0.4 },
-            "Khufufu": { Strength: 13, Agility: 10, Constitution: 13, Charisma: 9, Manipulation: 6, Appearance: 6, Intelligence: 6, Wisdom: 6, Wits: 10, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 0 },
-            "Seth": { Strength: 4, Agility: 4, Constitution: 4, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 1, Wisdom: 2, Wits: 3, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 0 },
-            "Bright": { Strength: 19, Agility: 19, Constitution: 27, Charisma: 4, Manipulation: 0, Appearance: 0, Intelligence: 0, Wisdom: 6, Wits: 14, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 7 },
-            "Duck": { Strength: 45.5, Agility: 47.7, Constitution: 51.1, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 0, Wisdom: 1, Wits: 40.4, Luck: 0, Prowess: 0, Protection: 0, Willpower: 0, Special: 0 },
-            "Tetra": { Strength: 26, Agility: 23, Constitution: 36, Charisma: 0, Manipulation: 0, Appearance: 0, Intelligence: 0, Wisdom: 0, Wits: 21, Luck: 0, Prowess: 0, Protection: 0, Willpower: 2, Special: 0 }
-        };
-
+        // Global variables - using original stat categories from your app
         const statCategories = ["Strength", "Agility", "Constitution", "Charisma", "Manipulation", "Appearance", "Intelligence", "Wisdom", "Wits", "Luck", "Prowess", "Protection", "Willpower", "Special"];
+        
+        let playersData = {};
 
         const colors = [
             { border: '#00FF00', fill: 'rgba(0, 255, 0, 0.3)', highlight: 'rgba(0, 255, 0, 0.5)' },
@@ -714,10 +720,127 @@
         let sortDirection = 'desc';
         let hiddenPlayers = new Set();
 
+        // Function to fetch data from Google Sheets
+        async function fetchDataFromGoogleSheets() {
+            try {
+                // Convert the Google Sheets URL to CSV format
+                const sheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQoGjztRjZ0QVjK3JMc5HT5d-LRMjMdg7wp5dbvr3V6rEi4Zve0G3xZqwNrXGiKTCuFEMEUVTZ89Wp-/pub?output=csv';
+                
+                const response = await fetch(sheetUrl);
+                const csvText = await response.text();
+                
+                // Parse CSV data using PapaParse
+                const parsedData = Papa.parse(csvText, {
+                    header: false, // We'll handle headers manually
+                    skipEmptyLines: true
+                });
+                
+                processSheetData(parsedData.data);
+                
+            } catch (error) {
+                console.error('Error fetching data from Google Sheets:', error);
+                document.getElementById('loading').innerHTML = 
+                    '<div class="error-message">Error loading data from Google Sheets. Please check the URL and try again.</div>';
+            }
+        }
+
+        // Process the sheet data into the format we need
+        function processSheetData(data) {
+            if (!data || data.length === 0) {
+                document.getElementById('loading').innerHTML = 
+                    '<div class="error-message">No data found in the sheet.</div>';
+                return;
+            }
+            
+            // Reset data structure
+            playersData = {};
+            
+            // Your sheet structure:
+            // Row 1 (index 0): Character names (A1:O1)
+            // Column A (first element of each row): Stat names (A2:A15)
+            
+            // Get character names from first row
+            const characterNames = data[0] || [];
+            
+            // Remove the first cell (A1) which is "Stats" label
+            const actualCharacterNames = characterNames.slice(1); // Skip the first column
+            
+            console.log("Character names found:", actualCharacterNames);
+            
+            // Initialize player data structure
+            actualCharacterNames.forEach(charName => {
+                if (charName && charName.trim() !== "") {
+                    playersData[charName.trim()] = {};
+                    
+                    // Initialize all stats to 0
+                    statCategories.forEach(stat => {
+                        playersData[charName.trim()][stat] = 0;
+                    });
+                }
+            });
+            
+            // Process each stat row (rows 2-15, indices 1-14 in the array)
+            for (let i = 1; i < data.length; i++) {
+                const row = data[i] || [];
+                if (row.length === 0) continue;
+                
+                const statName = row[0]; // First column is stat name
+                if (!statName) continue;
+                
+                // Clean up stat name to match our categories
+                const cleanStatName = statName.trim();
+                
+                // Find which stat category this matches
+                const matchedStat = statCategories.find(stat => 
+                    stat.toLowerCase() === cleanStatName.toLowerCase()
+                );
+                
+                if (matchedStat) {
+                    // For each character, get their stat value
+                    actualCharacterNames.forEach((charName, charIndex) => {
+                        if (playersData[charName.trim()]) {
+                            const statValue = parseFloat(row[charIndex + 1]) || 0;
+                            playersData[charName.trim()][matchedStat] = statValue;
+                        }
+                    });
+                }
+            }
+            
+            console.log("Loaded players data:", playersData);
+            
+            // Check if we got any data
+            if (Object.keys(playersData).length === 0) {
+                document.getElementById('loading').innerHTML = 
+                    '<div class="error-message">No character data found. Please check your sheet format.</div>';
+                return;
+            }
+            
+            // Hide loading and show selection panel
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('selectionPanel').style.display = 'block';
+            
+            // Initialize the app
+            initSelectors();
+            
+            // Select some default players for demonstration
+            setTimeout(() => {
+                const selects = document.querySelectorAll('.player-select');
+                const availablePlayers = Object.keys(playersData);
+                
+                // Select first 4 players by default if available
+                for (let i = 0; i < Math.min(4, availablePlayers.length); i++) {
+                    if (selects[i]) {
+                        selects[i].value = availablePlayers[i];
+                    }
+                }
+            }, 100);
+        }
+
         function initSelectors() {
             const selectorsContainer = document.getElementById('playerSelectors');
             selectorsContainer.innerHTML = '';
             
+            // Create 4 selectors by default
             for (let i = 1; i <= 4; i++) {
                 addPlayerSelector();
             }
@@ -937,7 +1060,7 @@
             }
 
             const datasets = players.map((player, index) => {
-                const data = statCategories.map(stat => playersData[player][stat]);
+                const data = statCategories.map(stat => playersData[player][stat] || 0);
                 return {
                     label: player,
                     data: data,
@@ -1083,7 +1206,7 @@
         function createStatsTable(players) {
             const maxValues = {};
             statCategories.forEach(stat => {
-                maxValues[stat] = Math.max(...players.map(player => playersData[player][stat]));
+                maxValues[stat] = Math.max(...players.map(player => playersData[player][stat] || 0));
             });
 
             let tableHTML = '<table><thead><tr><th>Stat</th>';
@@ -1096,7 +1219,7 @@
             statCategories.forEach(stat => {
                 tableHTML += `<tr><td><strong>${stat}</strong></td>`;
                 players.forEach((player, index) => {
-                    const value = playersData[player][stat];
+                    const value = playersData[player][stat] || 0;
                     const percentage = maxValues[stat] > 0 ? (value / maxValues[stat]) * 100 : 0;
                     const color = colors[index % colors.length].border;
                     tableHTML += `<td>
@@ -1121,14 +1244,14 @@
         function sortTable(playerName) {
             const players = getSelectedPlayers();
             const sortedStats = [...statCategories].sort((a, b) => {
-                const valA = playersData[playerName][a];
-                const valB = playersData[playerName][b];
+                const valA = playersData[playerName][a] || 0;
+                const valB = playersData[playerName][b] || 0;
                 return sortDirection === 'desc' ? valB - valA : valA - valB;
             });
 
             const maxValues = {};
             statCategories.forEach(stat => {
-                maxValues[stat] = Math.max(...players.map(player => playersData[player][stat]));
+                maxValues[stat] = Math.max(...players.map(player => playersData[player][stat] || 0));
             });
 
             let tableHTML = '<table><thead><tr><th>Stat</th>';
@@ -1142,7 +1265,7 @@
             sortedStats.forEach(stat => {
                 tableHTML += `<tr><td><strong>${stat}</strong></td>`;
                 players.forEach((player, index) => {
-                    const value = playersData[player][stat];
+                    const value = playersData[player][stat] || 0;
                     const percentage = maxValues[stat] > 0 ? (value / maxValues[stat]) * 100 : 0;
                     const color = colors[index % colors.length].border;
                     tableHTML += `<td>
@@ -1251,22 +1374,8 @@
             }
         });
 
-        // Initialize the app
-        initSelectors();
-        
-        // Select some default players for demonstration
-        document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(() => {
-                const selects = document.querySelectorAll('.player-select');
-                const defaultPlayers = ['Gabbie', 'Devlin', 'Crim Moon', 'Tetra'];
-                
-                selects.forEach((select, index) => {
-                    if (defaultPlayers[index]) {
-                        select.value = defaultPlayers[index];
-                    }
-                });
-            }, 100);
-        });
+        // Initialize the app by fetching data from Google Sheets
+        fetchDataFromGoogleSheets();
     </script>
 </body>
 </html>
